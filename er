@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>笨鸟先飞 - 休闲小游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "微软雅黑", sans-serif;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #f0f8ff;
+            overflow: hidden;
+        }
+        h1 {
+            margin: 10px 0;
+            color: #2c3e50;
+        }
+        .tip {
+            color: #666;
+            margin-bottom: 8px;
+        }
+        #gameCanvas {
+            border: 3px solid #3498db;
+            background: #71c5cf;
+        }
+        .score-box {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 10px 0;
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <h1>笨鸟先飞</h1>
+    <div class="tip">点击画布 / 空格键 让小鸟起飞，坚持越久分数越高</div>
+    <div class="score-box">当前分数：<span id="score">0</span></div>
+    <canvas id="gameCanvas" width="320" height="480"></canvas>
+
+    <script>
+        // 获取画布
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreText = document.getElementById('score');
+
+        // 小鸟配置
+        const bird = {
+            x: 60,
+            y: canvas.height / 2,
+            size: 24,
+            speed: 0,
+            gravity: 0.6,
+            jumpPower: -12
+        };
+
+        // 水管数组
+        let pipes = [];
+        const pipeWidth = 40;
+        const pipeGap = 110;
+        let pipeSpeed = 3;
+        let score = 0;
+        let gameOver = false;
+
+        // 绘制小鸟
+        function drawBird() {
+            ctx.fillStyle = '#f9c822';
+            ctx.beginPath();
+            ctx.arc(bird.x, bird.y, bird.size, 0, Math.PI * 2);
+            ctx.fill();
+            // 鸟嘴
+            ctx.fillStyle = '#ff6600';
+            ctx.beginPath();
+            ctx.moveTo(bird.x + bird.size, bird.y);
+            ctx.lineTo(bird.x + bird.size + 14, bird.y - 6);
+            ctx.lineTo(bird.x + bird.size + 14, bird.y + 6);
+            ctx.fill();
+            // 眼睛
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(bird.x + 10, bird.y - 8, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 生成水管
+        function createPipe() {
+            const minTop = 60;
+            const maxTop = canvas.height - pipeGap - 60;
+            const topHeight = Math.floor(Math.random() * maxTop) + minTop;
+            pipes.push({
+                x: canvas.width,
+                topH: topHeight,
+                passed: false
+            });
+        }
+
+        // 绘制水管
+        function drawPipes() {
+            ctx.fillStyle = '#27ae60';
+            pipes.forEach(pipe => {
+                // 上水管
+                ctx.fillRect(pipe.x, 0, pipeWidth, pipe.topH);
+                // 下水管
+                ctx.fillRect(pipe.x, pipe.topH + pipeGap, pipeWidth, canvas.height - pipe.topH - pipeGap);
+                // 水管边框
+                ctx.strokeStyle = '#166e37';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(pipe.x, 0, pipeWidth, pipe.topH);
+                ctx.strokeRect(pipe.x, pipe.topH + pipeGap, pipeWidth, canvas.height - pipe.topH - pipeGap);
+            });
+        }
+
+        // 更新游戏逻辑
+        function update() {
+            if (gameOver) return;
+            // 小鸟重力下落
+            bird.speed += bird.gravity;
+            bird.y += bird.speed;
+
+            // 水管移动
+            for (let i = pipes.length - 1; i >= 0; i--) {
+                const p = pipes[i];
+                p.x -= pipeSpeed;
+                // 出屏幕删除
+                if (p.x + pipeWidth < 0) {
+                    pipes.splice(i, 1);
+                }
+                // 加分判定
+                if (!p.passed && p.x + pipeWidth < bird.x) {
+                    p.passed = true;
+                    score++;
+                    scoreText.innerText = score;
+                    // 难度小幅提升
+                    if (score % 5 === 0) pipeSpeed += 0.1;
+                }
+                // 碰撞检测
+                if (
+                    bird.x + bird.size > p.x &&
+                    bird.x - bird.size < p.x + pipeWidth &&
+                    (bird.y - bird.size < p.topH || bird.y + bird.size > p.topH + pipeGap)
+                ) {
+                    gameOver = true;
+                }
+            }
+
+            // 撞上下边界判定
+            if (bird.y - bird.size < 0 || bird.y + bird.size > canvas.height) {
+                gameOver = true;
+            }
+
+            // 定时生成水管
+            if (Math.floor(Date.now() / 1500) % 1 === 0 && pipes.length === 0) {
+                createPipe();
+            }
+        }
+
+        // 渲染画面
+        function render() {
+            // 清空画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawPipes();
+            drawBird();
+            // 游戏结束文字
+            if (gameOver) {
+                ctx.fillStyle = '#c0392b';
+                ctx.font = "28px 微软雅黑";
+                ctx.textAlign = "center";
+                ctx.fillText("游戏结束", canvas.width / 2, canvas.height / 2 - 30);
+                ctx.font = "18px 微软雅黑";
+                ctx.fillText("笨鸟勤飞，本次得分：" + score, canvas.width / 2, canvas.height / 2);
+                ctx.fillText("刷新页面重新挑战", canvas.width / 2, canvas.height / 2 + 30);
+            }
+        }
+
+        // 游戏循环
+        function gameLoop() {
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 跳跃控制
+        function birdJump() {
+            if (!gameOver) bird.speed = bird.jumpPower;
+        }
+        // 点击画布跳跃
+        canvas.addEventListener('click', birdJump);
+        // 空格键跳跃
+        window.addEventListener('keydown', e => {
+            if (e.code === 'Space') birdJump();
+        });
+
+        // 初始化第一条水管
+        createPipe();
+        gameLoop();
+    </script>
+</body>
+</html>
